@@ -5,7 +5,8 @@ import { errMsg } from "../lib/util";
 import { groupItems, type RecordItem, type RecordReply } from "../lib/recordCheck";
 import { Empty, Loading, useToast } from "../ui/kit";
 
-export default function RecordCheckStudent({ me, onHome }: { me: Me; onHome: () => void }) {
+/** preview: 선생님이 학생 화면을 미리 볼 때. 제출을 눌러도 화면만 바뀌고 저장하지 않는다. */
+export default function RecordCheckStudent({ me, onHome, preview = false }: { me: Pick<Me, "id">; onHome: () => void; preview?: boolean }) {
   const toast = useToast();
   const [items, setItems] = useState<RecordItem[] | null>(null);
   const [reply, setReply] = useState<RecordReply | null>(null);
@@ -14,18 +15,23 @@ export default function RecordCheckStudent({ me, onHome }: { me: Me; onHome: () 
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [{ data: row }, { data: r }] = await Promise.all([
+    const [{ data: row }, { data: saved }] = await Promise.all([
       supabase.from("record_check_items").select("items").eq("student_id", me.id).maybeSingle(),
       supabase.from("record_check_replies").select("*").eq("student_id", me.id).maybeSingle(),
     ]);
+    const r = preview ? null : saved;
     setItems((row?.items as RecordItem[]) ?? []);
     setReply(r as RecordReply | null);
     setMemo(r?.memo ?? "");
     if (r) setMode("done");
-  }, [me.id]);
+  }, [me.id, preview]);
   useEffect(() => { load(); }, [load]);
 
   const submit = async (status: "ok" | "issue") => {
+    if (preview) {
+      setReply({ student_id: me.id, status, memo: status === "ok" ? "" : memo.trim(), replied_at: "", handled: false });
+      return setMode("done");
+    }
     setBusy(true);
     const { error } = await supabase.rpc("submit_record_check", { _status: status, _memo: status === "ok" ? "" : memo.trim() });
     setBusy(false);
