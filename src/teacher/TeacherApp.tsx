@@ -10,8 +10,9 @@ import StudyTeacher from "./Study";
 import CleanTeacher from "./Clean";
 import DutiesTeacher from "./Duties";
 import CareerTeacher from "./Career";
+import RecordCheckTeacher from "./RecordCheck";
 
-const TABS = ["출결", "칭찬 릴레이", "스터디", "청소", "1인1역", "진로", "학생·계정", "내보내기"] as const;
+const TABS = ["출결", "칭찬 릴레이", "스터디", "청소", "1인1역", "진로", "생기부 확인", "학생·계정", "내보내기"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function TeacherApp({ me }: { me: Me }) {
@@ -38,6 +39,7 @@ export default function TeacherApp({ me }: { me: Me }) {
         {tab === "청소" && <CleanTeacher />}
         {tab === "1인1역" && <DutiesTeacher />}
         {tab === "진로" && <CareerTeacher />}
+        {tab === "생기부 확인" && <RecordCheckTeacher />}
         {tab === "학생·계정" && <Accounts />}
         {tab === "내보내기" && <Export />}
       </main>

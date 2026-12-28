@@ -9,6 +9,7 @@ import RelayStudent from "./Relay";
 import StudyStudent from "./Study";
 import CleanStudent, { RatingButtons } from "./Clean";
 import CareerStudent from "./Career";
+import RecordCheckStudent from "./RecordCheck";
 import { roleLabel, type CleanSlot } from "../lib/clean";
 import { DutyBoard, dutyItems, type DutyRow } from "../lib/duties";
 
@@ -20,10 +21,11 @@ const TABS = [
   { id: "clean", label: "청소", icon: "ti-bucket" },
   { id: "career", label: "진로", icon: "ti-target-arrow" },
 ] as const;
-type TabId = (typeof TABS)[number]["id"];
+// 아래 메뉴에는 없고 홈 카드로만 들어가는 화면
+type TabId = (typeof TABS)[number]["id"] | "record";
 
 function useHashTab(): [TabId, (t: TabId) => void] {
-  const read = () => (TABS.find((t) => `#${t.id}` === location.hash)?.id ?? "home") as TabId;
+  const read = () => (location.hash === "#record" ? "record" : TABS.find((t) => `#${t.id}` === location.hash)?.id ?? "home") as TabId;
   const [tab, setTab] = useState<TabId>(read);
   useEffect(() => {
     const on = () => setTab(read());
@@ -55,6 +57,7 @@ export default function StudentApp({ me }: { me: Me }) {
         {tab === "study" && <StudyStudent me={me} />}
         {tab === "clean" && <CleanStudent me={me} />}
         {tab === "career" && <CareerStudent me={me} />}
+        {tab === "record" && <RecordCheckStudent me={me} onHome={() => setTab("home")} />}
       </main>
       <nav className="no-print fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" aria-label="메뉴">
         <div className="mx-auto grid max-w-2xl grid-cols-6">
@@ -74,6 +77,7 @@ function Home({ me, go }: { me: Me; go: (t: TabId) => void }) {
   const [hero, setHero] = useState<{ names: string[]; left: number } | null | undefined>(undefined);
   const [invites, setInvites] = useState(0);
   const [monthCheck, setMonthCheck] = useState<string | null>(null);
+  const [record, setRecord] = useState<"todo" | "done" | null>(null);
   const [showPin, setShowPin] = useState(false);
   const [duty, setDuty] = useState<{ duty: string; service1: string; service2: string; hours: number } | null>(null);
   const [allDuties, setAllDuties] = useState<DutyRow[] | null>(null);
@@ -86,6 +90,12 @@ function Home({ me, go }: { me: Me; go: (t: TabId) => void }) {
     setDutyChecks(new Map(dutyChecks).set(key, rating));
   };
   const [nextClean, setNextClean] = useState<CleanSlot | null>(null);
+  useEffect(() => {
+    Promise.all([
+      supabase.from("record_check_items").select("student_id").eq("student_id", me.id).maybeSingle(),
+      supabase.from("record_check_replies").select("status").eq("student_id", me.id).maybeSingle(),
+    ]).then(([{ data: it }, { data: rp }]) => setRecord(!it ? null : rp ? "done" : "todo"));
+  }, [me.id]);
   useEffect(() => {
     supabase.from("class_duties").select("duty, service1, service2, hours").eq("student_id", me.id).maybeSingle().then(({ data }) => setDuty(data));
     supabase.from("duty_checks").select("item_key, rating").eq("student_id", me.id).then(({ data }) => setDutyChecks(new Map((data ?? []).map((x) => [x.item_key, x.rating]))));
@@ -138,6 +148,18 @@ function Home({ me, go }: { me: Me; go: (t: TabId) => void }) {
         <span className="bubble">{formatDay(me.today)} · 오늘도 반가워</span>
         <h1 className="mt-2 text-[40px] leading-[1.05]">안녕,<br />{me.name}!</h1>
       </div>
+
+      {record && (
+        <button onClick={() => go("record")} className={`card w-full text-left ${record === "todo" ? "bg-butter" : ""}`}>
+          <div className="flex items-center gap-4">
+            <span className="ill size-14"><i className="ti ti-file-check text-3xl" aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-lg">생기부 활동 확인</p>
+              <p className="mt-0.5 text-sm">{record === "todo" ? "내 활동이 맞는지 봐 주세요. 12월 31일(목)까지 →" : "확인했어요 ✓ 눌러서 다시 볼 수 있어요"}</p>
+            </div>
+          </div>
+        </button>
+      )}
 
       {monthCheck && (
         <button onClick={() => go("attendance")} className="card w-full bg-butter text-left">
